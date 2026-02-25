@@ -1,33 +1,67 @@
 import { Tabs } from 'expo-router';
-import React from 'react';
+import * as SecureStore from "expo-secure-store";
+import { Home, LayoutDashboard, User } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+export default function TabsLayout() {
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  useEffect(() => {
+    async function checkAccess() {
+      const session = await SecureStore.getItemAsync("admin_session");
+      setIsAdmin(session === "authenticated");
+    }
+    checkAccess();
+  }, []);
+
+  if (isAdmin === null) {
+    return (
+      <View className="flex-1 items-center justify-center bg-zinc-50">
+        <ActivityIndicator size="small" color="#d97706" />
+      </View>
+    );
+  }
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
         headerShown: false,
-        tabBarButton: HapticTab,
-      }}>
+        tabBarActiveTintColor: '#d97706',
+        tabBarInactiveTintColor: '#a1a1aa',
+        tabBarStyle: {
+          backgroundColor: '#ffffff',
+          borderTopColor: '#e4e4e7',
+          borderTopWidth: 1,
+          height: 70,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+        },
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
+          title: 'Início',
+          tabBarIcon: ({ color, size }) => <Home color={color} size={size} />,
         }}
       />
       <Tabs.Screen
-        name="explore"
+        name="perfil"
         options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
+          title: 'Perfil',
+          href: !isAdmin ? "/perfil" : null,
+          tabBarIcon: ({ color, size }) => <User color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="dashboard"
+        options={{
+          title: 'Dashboard',
+          href: isAdmin ? "/dashboard" : null,
+          tabBarIcon: ({ color, size }) => <LayoutDashboard color={color} size={size} />,
         }}
       />
     </Tabs>
