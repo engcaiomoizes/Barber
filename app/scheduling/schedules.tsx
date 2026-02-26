@@ -1,3 +1,4 @@
+import { ComboBox } from "@/components/ComboBox";
 import { useAppointments } from "@/hooks/useAppointments";
 import { formatAppointmentDate, formatCurrency, statusLabel } from "@/lib/utils";
 import { BlurView } from "expo-blur";
@@ -20,6 +21,12 @@ type Appointment = {
     price: number;
     status: "scheduled" | "completed" | "canceled" | "pending" | "no_show" | "expired";
 };
+
+const STATUS_OPTIONS = [
+    { label: "Agendados", value: "scheduled" },
+    { label: "Concluídos", value: "completed" },
+    { label: "Cancelados", value: "canceled" },
+];
 
 export default function SchedulesScreen() {
     const { isAdmin, userId } = useLocalSearchParams<{
@@ -73,6 +80,14 @@ export default function SchedulesScreen() {
                     }}
                     showsVerticalScrollIndicator={false}
                 >
+                <View>
+                    <ComboBox
+                        label="Filtrar por Status"
+                        options={STATUS_OPTIONS}
+                        selectedValue={filter}
+                        onValueChange={(val) => setFilter(val)}
+                    />
+                </View>
                     {
                         appointments.length > 0 ?
                             appointments.map((appointment) => (
