@@ -4,7 +4,7 @@ import { formatAppointmentDate, formatCurrency, statusLabel } from "@/lib/utils"
 import { BlurView } from "expo-blur";
 import { useLocalSearchParams } from "expo-router";
 import { CalendarDays } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -28,6 +28,12 @@ const STATUS_OPTIONS = [
     { label: "Cancelados", value: "canceled" },
 ];
 
+const DATE_OPTIONS = [
+    { label: "Próximos 15 dias", value: "weeks" },
+    { label: "Hoje", value: "today" },
+    { label: "Este mês", value: "month" },
+];
+
 export default function SchedulesScreen() {
     const { isAdmin, userId } = useLocalSearchParams<{
         isAdmin?: string;
@@ -35,12 +41,20 @@ export default function SchedulesScreen() {
     }>();
 
     const { appointments, loading } = useAppointments(userId);
+    const [filteredAppointments, setFilteredAppointments] = useState<Appointment[]>([]);
 
     const [filter, setFilter] = useState("scheduled");
+    const [dateFilter, setDateFilter] = useState("weeks");
     const [isModalVisible, setIsModalVisible] = useState(false);
     const [modalVisible, setModalVisible] = useState(false);
     const [isCancelling, setIsCancelling] = useState(false);
     const [selectedAppointment, setSelectedAppointment] = useState<Appointment>();
+
+    useEffect(() => {
+        if (loading || !appointments) return;
+
+        setFilteredAppointments(appointments.filter(a => a.status === filter));
+    }, [appointments, loading]);
 
     const showDetails = (appointmentId: string) => {
         setSelectedAppointment(appointments.find(a => a.id === appointmentId));
@@ -49,6 +63,67 @@ export default function SchedulesScreen() {
 
     const handleCancel = async () => {
         //
+    };
+
+    const handleChangeFilter = (value: string) => {
+        setFilter(value);
+        // setFilteredAppointments(appointments.filter(a => a.status === value));
+
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+        setFilteredAppointments(
+            appointments.filter((a) => {
+                const [year, month, day] = a.date.split('-').map(Number);
+                const aDate = new Date(year, month - 1, day);
+
+                if (a.status !== value) return false;
+
+                switch (dateFilter) {
+                    case "weeks":
+                        const lastDay = new Date(today);
+                        lastDay.setDate(today.getDate() + 15);
+                        return aDate >= today && aDate <= lastDay;
+                    case "today":
+                        return aDate.getTime() === today.getTime();
+                    case "month":
+                        return aDate.getMonth() === today.getMonth() &&
+                            aDate.getFullYear() === today.getFullYear();
+                    default:
+                        return true;
+                }
+            })
+        );
+    };
+
+    const handleChangeDateFilter = (value: string) => {
+        setDateFilter(value);
+
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+        setFilteredAppointments(
+            appointments.filter((a) => {
+                const [year, month, day] = a.date.split('-').map(Number);
+                const aDate = new Date(year, month - 1, day);
+
+                if (a.status !== filter) return false;
+
+                switch (value) {
+                    case "weeks":
+                        const lastDay = new Date(today);
+                        lastDay.setDate(today.getDate() + 15);
+                        return aDate >= today && aDate <= lastDay;
+                    case "today":
+                        return aDate.getTime() === today.getTime();
+                    case "month":
+                        return aDate.getMonth() === today.getMonth() &&
+                            aDate.getFullYear() === today.getFullYear();
+                    default:
+                        return true;
+                }
+            })
+        );
     };
 
     if (loading) {
@@ -80,17 +155,23 @@ export default function SchedulesScreen() {
                     }}
                     showsVerticalScrollIndicator={false}
                 >
-                <View>
-                    <ComboBox
-                        label="Filtrar por Status"
-                        options={STATUS_OPTIONS}
-                        selectedValue={filter}
-                        onValueChange={(val) => setFilter(val)}
-                    />
-                </View>
+                    <View className="flex-row gap-4">
+                        <ComboBox
+                            label="Filtrar por Status"
+                            options={STATUS_OPTIONS}
+                            selectedValue={filter}
+                            onValueChange={(val) => handleChangeFilter(val)}
+                        />
+                        <ComboBox
+                            label="Filtrar por Data"
+                            options={DATE_OPTIONS}
+                            selectedValue={dateFilter}
+                            onValueChange={(val) => handleChangeDateFilter(val)}
+                        />
+                    </View>
                     {
-                        appointments.length > 0 ?
-                            appointments.map((appointment) => (
+                        filteredAppointments.length > 0 ?
+                            filteredAppointments.map((appointment) => (
                                 <View key={appointment.id} className="rounded-3xl bg-white p-4 shadow-sm border border-zinc-100 flex-row items-center justify-between">
                                     <View className="flex-row items-center gap-3">
                                         <View className="h-11 w-11 items-center justify-center rounded-2xl bg-amber-50">
@@ -239,14 +320,14 @@ function DetailRow({ label, value }: DetailRowProps) {
         <View className="flex-row items-center justify-between">
             <Text className="text-xs text-zinc-500">{label}</Text>
             <Text className={`text-sm font-medium text-zinc-900 ${value === "Concluído"
-                    ? 'text-green-600'
-                    : value === "Agendado"
-                        ? 'text-yellow-600'
-                        : value === "Não compareceu"
-                            ? 'text-purple-600'
-                            : value === "Cancelado"
-                                ? 'text-red-600'
-                                : 'text-zinc-900'
+                ? 'text-green-600'
+                : value === "Agendado"
+                    ? 'text-yellow-600'
+                    : value === "Não compareceu"
+                        ? 'text-purple-600'
+                        : value === "Cancelado"
+                            ? 'text-red-600'
+                            : 'text-zinc-900'
                 }`}>{value}</Text>
         </View>
     );

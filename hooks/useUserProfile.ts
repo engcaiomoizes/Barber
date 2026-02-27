@@ -9,11 +9,12 @@ import {
 import { useEffect, useState } from 'react';
 
 type UserProfile = {
-  id: string;
+  uid: string;
   nome: string;
   email: string;
   telefone: string;
   pontos_fidelidade: number;
+  photoURL?: string;
 };
 
 type UseUserProfileResult = {
@@ -46,11 +47,12 @@ export function useUserProfile(): UseUserProfileResult {
         } else {
           const data = snapshot.data() as Partial<UserProfile>;
           setUserProfile({
-            id: data.id ?? '',
+            uid: data.uid ?? '',
             nome: data.nome ?? '',
             email: data.email ?? '',
             telefone: data.telefone ?? '',
             pontos_fidelidade: data.pontos_fidelidade ?? 0,
+            photoURL: data.photoURL ?? '',
           });
         }
         setLoading(false);

@@ -32,7 +32,7 @@ export function ComboBox({
     };
 
     return (
-        <View className="gap-2">
+        <View className="gap-2 flex-1">
             {
                 label &&
                 <Text className="text-sm font-medium text-zinc-700">{label}</Text>

@@ -3,8 +3,11 @@ import { useAppointments } from "@/hooks/useAppointments";
 import { useProfessionals } from "@/hooks/useProfessionals";
 import { useServices } from "@/hooks/useServices";
 import { useSettings } from "@/hooks/useSettings";
+import { getOptimizedUrl, uploadToCloudinary } from "@/lib/cloudinary";
 import { db } from "@/lib/firebase";
 import { daysLabel, daysOrder, generateTimeSlots } from "@/lib/utils";
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { deleteDoc, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { CalendarDays } from "lucide-react-native";
@@ -63,7 +66,7 @@ export default function ProfessionalScreen() {
 
     return (
         <SafeAreaView className="flex-1 bg-zinc-50">
-            {isAdmin ? <AdminView professional={professionals[0]} services={services} /> : <ClientView professional={professionals[0]} />}
+            {isAdmin ? <AdminView professional={professionals[0]} services={services} /> : <ClientView professional={professionals[0]} services={services} />}
         </SafeAreaView>
     );
 }
@@ -156,6 +159,39 @@ function AdminView({ professional, services }: { professional: Professional, ser
         }
     };
 
+    const [isChangingPhoto, setIsChangingPhoto] = useState(false);
+
+    const pickImageAsync = async () => {
+        if (!settings) return;
+
+        let result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
+            allowsEditing: true,
+            quality: 1,
+        });
+
+        if (!result.canceled) {
+            try {
+                setIsChangingPhoto(true);
+
+                const res = await uploadToCloudinary(result.assets[0].uri);
+
+                const professionalRef = doc(db, "professionals", professional.id);
+
+                await updateDoc(professionalRef, {
+                    photoURL: res,
+                });
+            } catch (err) {
+                console.error("Erro ao alterar foto de perfil:", err);
+                Alert.alert("Erro", "Não foi possível atualizar sua foto de perfil.");
+            } finally {
+                setIsChangingPhoto(false);
+            }
+        } else {
+            // alert("You did not select any image.");
+        }
+    };
+
     if (!settings) {
         return (
             <View className="flex-1 items-center justify-center bg-zinc-50">
@@ -180,12 +216,31 @@ function AdminView({ professional, services }: { professional: Professional, ser
             >
                 <View className="items-center mb-8">
                     {/* Foto de perfil placeholder */}
-                    <View className="h-24 w-24 items-center justify-center rounded-full bg-zinc-200">
-                        <Text className="text-3xl font-semibold text-zinc-700">
-                            {professional.name.charAt(0) || 'C'}
-                        </Text>
-                    </View>
-                    <TouchableOpacity activeOpacity={0.8} className="mt-3">
+                    {isChangingPhoto ? (
+                        <View className="h-24 w-24 items-center justify-center rounded-full bg-zinc-200">
+                            <ActivityIndicator size="large" color="#d97706" />
+                        </View>
+                    ) : (
+                        !professional?.photoURL ? (
+                            <View className="h-24 w-24 items-center justify-center rounded-full bg-zinc-200">
+                                <Text className="text-3xl font-semibold text-zinc-700">
+                                    {settings?.name?.charAt(0) || 'C'}
+                                </Text>
+                            </View>
+                        ) : (
+                            <View className='w-24 h-24'>
+                                <Image
+                                    source={getOptimizedUrl(professional.photoURL)}
+                                    placeholder="|rF?hV%2WCj[ayj[a|j[ayofayayj[ayj[ayayj["
+                                    contentFit="cover"
+                                    transition={500}
+                                    style={{ width: "100%", height: "100%" }}
+                                />
+                            </View>
+                        )
+                    )
+                    }
+                    <TouchableOpacity activeOpacity={0.8} className="mt-3" onPress={pickImageAsync}>
                         <Text className="text-xs font-medium text-amber-600">
                             Alterar foto
                         </Text>
@@ -465,7 +520,7 @@ function AdminView({ professional, services }: { professional: Professional, ser
     );
 }
 
-function ClientView({ professional }: { professional: Professional }) {
+function ClientView({ professional, services }: { professional: Professional, services: Service[] }) {
     return (
         <ScrollView
             className="flex-1"
@@ -478,18 +533,48 @@ function ClientView({ professional }: { professional: Professional }) {
         >
             <View className="items-center mb-8">
                 {/* Foto de perfil placeholder */}
-                <View className="h-24 w-24 items-center justify-center rounded-full bg-zinc-200">
-                    <Text className="text-3xl font-semibold text-zinc-700">
-                        {professional.name.charAt(0) || 'C'}
-                    </Text>
-                </View>
+                {!professional.photoURL ? (
+                    <View className="h-24 w-24 items-center justify-center rounded-full bg-zinc-200">
+                        <Text className="text-3xl font-semibold text-zinc-700">
+                            {professional.name.charAt(0) || 'C'}
+                        </Text>
+                    </View>
+                ) : (
+                    <View className='w-24 h-24'>
+                        <Image
+                            source={getOptimizedUrl(professional.photoURL)}
+                            placeholder="|rF?hV%2WCj[ayj[a|j[ayofayayj[ayj[ayayj["
+                            contentFit="cover"
+                            transition={500}
+                            style={{ width: "100%", height: "100%" }}
+                        />
+                    </View>
+                )}
 
                 <Text className="mt-4 text-lg font-semibold text-zinc-900">
-                    {professional.name || 'Nome do usuário'}
+                    {professional.name || 'Nome do profissional'}
                 </Text>
                 <Text className="mt-1 text-xs text-zinc-500">
+                    {professional.specialty || 'Especialidade'}
+                </Text>
+                <Text className="mt-3 text-sm font-semibold text-zinc-900">
                     {professional.phone || '(00) 00000-0000'}
                 </Text>
+            </View>
+            <View className="gap-3 items-center">
+                <Text className="text-sm text-zinc-600 font-semibold">Serviços</Text>
+                <View className="flex-row flex-wrap gap-2">
+                    {services.filter(s => professional.servicesIds?.includes(s.id)).map((service) => (
+                        <View
+                            key={service.id}
+                            className="px-4 py-2 rounded-full border bg-amber-100 border-amber-600"
+                        >
+                            <Text className="text-xs font-medium text-amber-700">
+                                {service.name}
+                            </Text>
+                        </View>
+                    ))}
+                </View>
             </View>
         </ScrollView>
     );

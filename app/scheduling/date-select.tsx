@@ -1,4 +1,5 @@
 import { useProfessionals } from '@/hooks/useProfessionals';
+import { useSettings } from '@/hooks/useSettings';
 import { db } from '@/lib/firebase';
 import { BlurView } from 'expo-blur';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -63,6 +64,7 @@ export default function DateSelectScreen() {
   const [slots, setSlots] = useState<TimeSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(true);
   const { getAvailability, loading: loadingProfessionals } = useProfessionals();
+  const { settings } = useSettings();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -78,7 +80,7 @@ export default function DateSelectScreen() {
   const summaryBarber = barberName || 'Barbeiro';
 
   useEffect(() => {
-    if (!selectedDay || !barberId || loadingProfessionals) return;
+    if (!selectedDay || !barberId || loadingProfessionals || !settings) return;
 
     async function loadSlots() {
       try {
@@ -96,6 +98,28 @@ export default function DateSelectScreen() {
         );
 
         let result = data || [];
+
+        const dayKeys: Record<string, string> = {
+          'SEG': 'segunda', 'TER': 'terca', 'QUA': 'quarta',
+          'QUI': 'quinta', 'SEX': 'sexta', 'SAB': 'sabado', 'DOM': 'domingo'
+        };
+
+        const shopDayConfig = settings?.openingHours?.[dayKeys[selectedDay.label]];
+
+        if (!shopDayConfig || !shopDayConfig.active) {
+          setSlots([]);
+          return;
+        }
+
+        // FILTRAGEM POR INTERSEÇÃO (Horário Loja)
+        result = result.filter(slot => {
+          // Converte "08:30" em número para comparação fácil (ex: 830)
+          const slotValue = parseInt(slot.hour.replace(':', ''), 10);
+          const shopOpenValue = parseInt(shopDayConfig.open.replace(':', ''), 10);
+          const shopCloseValue = parseInt(shopDayConfig.close.replace(':', ''), 10);
+
+          return slotValue >= shopOpenValue && slotValue < shopCloseValue;
+        });
 
         // Se o dia selecionado for hoje, filtra horários passados
         const now = new Date();

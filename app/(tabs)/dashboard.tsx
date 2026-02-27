@@ -1,25 +1,48 @@
+import { TimePicker } from "@/components/TimePicker";
 import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/hooks/useSettings";
-import { auth, db } from "@/lib/firebase";
+import { getOptimizedUrl, uploadToCloudinary } from "@/lib/cloudinary";
+import { db } from "@/lib/firebase";
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { doc, updateDoc } from "firebase/firestore";
 import { Mail, MapPin, Phone, User } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+type OpeningHour = {
+    open: string;
+    close: string;
+    active: boolean;
+};
 
 type FormData = {
     name: string;
     phone: string;
     address: string;
     email: string;
+    openingHours: Record<string, OpeningHour>;
 };
+
+const daysOfWeek = [
+    { label: "Segunda-feira", value: "segunda" },
+    { label: "Terça-feira", value: "terca" },
+    { label: "Quarta-feira", value: "quarta" },
+    { label: "Quinta-feira", value: "quinta" },
+    { label: "Sexta-feira", value: "sexta" },
+    { label: "Sábado", value: "sabado" },
+    { label: "Domingo", value: "domingo" },
+];
 
 export default function DashboardScreen() {
     const { settings, loading } = useSettings();
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
+
+    const { isAdmin } = useAuth();
+
     const { signOutAll } = useAuth();
 
     const {
@@ -29,9 +52,7 @@ export default function DashboardScreen() {
         formState: { errors },
     } = useForm<FormData>();
     const onSubmit = async (data: FormData) => {
-        const user = auth.currentUser;
-
-        if (!user) {
+        if (!isAdmin) {
             Alert.alert("Erro", "Usuário não autenticado.");
             return;
         }
@@ -46,6 +67,7 @@ export default function DashboardScreen() {
                 phone: data.phone,
                 address: data.address,
                 email: data.email,
+                openingHours: data.openingHours,
             });
 
             Alert.alert("Sucesso", "Informações atualizadas com sucesso!");
@@ -64,6 +86,7 @@ export default function DashboardScreen() {
                 phone: settings.phone,
                 address: settings.address,
                 email: settings.email,
+                openingHours: settings.openingHours,
             });
         }
     }, [settings, reset]);
@@ -77,6 +100,39 @@ export default function DashboardScreen() {
         } catch (err) {
             Alert.alert("Erro", "Não foi possível sair da conta.");
             console.error(err);
+        }
+    };
+
+    const [isChangingPhoto, setIsChangingPhoto] = useState(false);
+
+    const pickImageAsync = async () => {
+        if (!settings) return;
+
+        let result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
+            allowsEditing: true,
+            quality: 1,
+        });
+
+        if (!result.canceled) {
+            try {
+                setIsChangingPhoto(true);
+
+                const res = await uploadToCloudinary(result.assets[0].uri);
+
+                const settingsRef = doc(db, "settings", "barbearia");
+
+                await updateDoc(settingsRef, {
+                    photoURL: res,
+                });
+            } catch (err) {
+                console.error("Erro ao alterar foto de perfil:", err);
+                Alert.alert("Erro", "Não foi possível atualizar sua foto de perfil.");
+            } finally {
+                setIsChangingPhoto(false);
+            }
+        } else {
+            // alert("You did not select any image.");
         }
     };
 
@@ -97,12 +153,31 @@ export default function DashboardScreen() {
                 >
                     <View className="items-center mb-8">
                         {/* Foto de perfil placeholder */}
-                        <View className="h-24 w-24 items-center justify-center rounded-full bg-zinc-200">
-                            <Text className="text-3xl font-semibold text-zinc-700">
-                                {settings?.name?.charAt(0) || 'C'}
-                            </Text>
-                        </View>
-                        <TouchableOpacity activeOpacity={0.8} className="mt-3">
+                        {isChangingPhoto ? (
+                            <View className="h-24 w-24 items-center justify-center rounded-full bg-zinc-200">
+                                <ActivityIndicator size="large" color="#d97706" />
+                            </View>
+                        ) : (
+                            !settings?.photoURL ? (
+                                <View className="h-24 w-24 items-center justify-center rounded-full bg-zinc-200">
+                                    <Text className="text-3xl font-semibold text-zinc-700">
+                                        {settings?.name?.charAt(0) || 'C'}
+                                    </Text>
+                                </View>
+                            ) : (
+                                <View className='w-24 h-24'>
+                                    <Image
+                                        source={getOptimizedUrl(settings.photoURL)}
+                                        placeholder="|rF?hV%2WCj[ayj[a|j[ayofayayj[ayj[ayayj["
+                                        contentFit="cover"
+                                        transition={500}
+                                        style={{ width: "100%", height: "100%" }}
+                                    />
+                                </View>
+                            )
+                        )
+                        }
+                        <TouchableOpacity activeOpacity={0.8} className="mt-3" onPress={pickImageAsync}>
                             <Text className="text-xs font-medium text-amber-600">
                                 Alterar foto
                             </Text>
@@ -172,6 +247,74 @@ export default function DashboardScreen() {
                                     onChangeText={onChange}
                                     editable={true}
                                 />
+                            )}
+                        />
+                        <Controller
+                            control={control}
+                            name="openingHours"
+                            render={({ field: { onChange, value = {} } }) => (
+                                <View className="gap-6">
+                                    {daysOfWeek.map((day) => {
+                                        const dayConfig = value[day.value] || { open: "08:00", close: "18:00", active: true };
+                                        const isClosed = !dayConfig.active;
+
+                                        const updateDay = (updates: Partial<OpeningHour>) => {
+                                            onChange({
+                                                ...value,
+                                                [day.value]: { ...dayConfig, ...updates }
+                                            });
+                                        };
+
+                                        return (
+                                            <View key={day.value} className={`p-4 rounded-2xl border ${isClosed ? 'bg-zinc-50 border-zinc-100' : 'bg-white border-zinc-200'}`}>
+                                                {/* Cabeçalho do Dia com Switch */}
+                                                <View className="flex-row items-center justify-between mb-4">
+                                                    <View>
+                                                        <Text className={`font-bold ${isClosed ? 'text-zinc-400' : 'text-zinc-800'}`}>
+                                                            {day.label}
+                                                        </Text>
+                                                        {isClosed && (
+                                                            <Text className="text-[10px] text-red-500 font-medium uppercase">
+                                                                Estabelecimento Fechado
+                                                            </Text>
+                                                        )}
+                                                    </View>
+
+                                                    <View className="flex-row items-center gap-4">
+                                                        <Text className="text-xs text-zinc-500">Fechado</Text>
+                                                        <Switch
+                                                            value={isClosed}
+                                                            onValueChange={(val) => updateDay({ active: !val })}
+                                                            trackColor={{ false: '#e4e4e7', true: '#f87171' }}
+                                                            thumbColor="#ffffff"
+                                                        />
+                                                    </View>
+                                                </View>
+
+                                                <View
+                                                    className={`flex-row gap-4 ${isClosed ? 'opacity-30' : 'opacity-100'}`}
+                                                    pointerEvents={isClosed ? 'none' : 'auto'}
+                                                >
+                                                    <View className="flex-1">
+                                                        <TimePicker
+                                                            label="Abre às"
+                                                            selectedTime={dayConfig.open}
+                                                            onTimeChange={(val) => updateDay({ open: val })}
+                                                        />
+                                                    </View>
+
+                                                    <View className="flex-1">
+                                                        <TimePicker
+                                                            label="Fecha às"
+                                                            selectedTime={dayConfig.close}
+                                                            onTimeChange={(val) => updateDay({ close: val })}
+                                                        />
+                                                    </View>
+                                                </View>
+                                            </View>
+                                        );
+                                    })}
+                                </View>
                             )}
                         />
                     </View>

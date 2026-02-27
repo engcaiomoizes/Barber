@@ -18,7 +18,7 @@ function formatCurrency(value: number) {
 
 export default function ServiceSelectionScreen() {
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
-  const { services, loading } = useServices();
+  const { services, loading } = useServices(undefined, undefined, true);
 
   const { userId, userName } = useLocalSearchParams();
 

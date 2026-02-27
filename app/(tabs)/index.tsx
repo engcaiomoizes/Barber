@@ -3,18 +3,25 @@ import { useAuth } from '@/context/AuthContext';
 import { useAppointments } from '@/hooks/useAppointments';
 import { useProfessionals } from '@/hooks/useProfessionals';
 import { useServices } from '@/hooks/useServices';
+import { useSettings } from '@/hooks/useSettings';
 import { useUserProfile } from '@/hooks/useUserProfile';
+import { useUsers } from '@/hooks/useUsers';
+import { getOptimizedUrl } from '@/lib/cloudinary';
 import { db } from '@/lib/firebase';
 import { formatAppointmentDate, formatCurrency } from '@/lib/utils';
 import { BlurView } from 'expo-blur';
+import { Image } from "expo-image";
+import * as Linking from "expo-linking";
 import { router } from 'expo-router';
 import { deleteDoc, doc } from 'firebase/firestore';
 import {
   Bell,
   CalendarDays,
   Droplets,
+  Facebook,
   Flame,
   Gem,
+  Instagram,
   Package,
   Plus,
   Scissors,
@@ -42,7 +49,9 @@ export default function HomeScreen() {
 
   const { appointments } = useAppointments(user?.uid, undefined, "scheduled");
   const { professionals } = useProfessionals();
-  const { services } = useServices(4);
+  const { services } = useServices(4, undefined, true);
+  const { users } = useUsers(4);
+  const { settings } = useSettings();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
@@ -82,6 +91,16 @@ export default function HomeScreen() {
       Alert.alert("Erro", "Não foi possível cancelar o agendamento.");
     } finally {
       setIsCancelling(false);
+    }
+  };
+
+  const handleOpenSocial = async (url: string) => {
+    const supported = await Linking.canOpenURL(url);
+
+    if (supported) {
+      await Linking.openURL(url);
+    } else {
+      Alert.alert("Erro", "Não foi possível abrir o link: " + url);
     }
   };
 
@@ -193,7 +212,7 @@ export default function HomeScreen() {
                     () => router.push({
                       pathname: "/scheduling/barber-select",
                       params: {
-                        userId: userProfile?.id,
+                        userId: userProfile?.uid,
                         userName: userProfile?.nome,
                         serviceId: service.id,
                         serviceName: service.name,
@@ -239,7 +258,7 @@ export default function HomeScreen() {
         </View>
 
         {/* Lista de Barbeiros */}
-        <View className="gap-3 pb-6">
+        <View className="gap-3">
           <View className="flex-row items-center justify-between">
             <Text className="text-lg font-semibold text-zinc-900">
               Nossos barbeiros
@@ -263,11 +282,23 @@ export default function HomeScreen() {
                     })}
                   >
                     {/* Foto placeholder */}
-                    <View className="h-14 w-14 items-center justify-center rounded-full bg-zinc-200">
-                      <Text className="text-base font-semibold text-zinc-700">
-                        {barber.name.charAt(0)}
-                      </Text>
-                    </View>
+                    {!barber.photoURL ? (
+                      <View className="h-14 w-14 items-center justify-center rounded-full bg-zinc-200">
+                        <Text className="text-base font-semibold text-zinc-700">
+                          {barber.name.charAt(0)}
+                        </Text>
+                      </View>
+                    ) : (
+                      <View className='w-14 h-14'>
+                        <Image
+                          source={getOptimizedUrl(barber.photoURL)}
+                          placeholder="|rF?hV%2WCj[ayj[a|j[ayofayayj[ayj[ayayj["
+                          contentFit="cover"
+                          transition={500}
+                          style={{ width: "100%", height: "100%" }}
+                        />
+                      </View>
+                    )}
 
                     <View className="flex-1">
                       <Text className="text-sm font-semibold text-zinc-900">
@@ -302,6 +333,79 @@ export default function HomeScreen() {
               </TouchableOpacity>
             </View>
           }
+        </View>
+
+        {/* Últimos Clientes cadastrados */}
+        {isAdmin && (
+          <View className="gap-3">
+            <View className="flex-row items-center justify-between">
+              <Text className="text-lg font-semibold text-zinc-900">
+                Últimos Clientes cadastrados
+              </Text>
+              <Text className="text-xs font-medium text-amber-600">
+                Ver todos
+              </Text>
+            </View>
+            <View className="flex-row flex-wrap justify-between gap-y-3">
+              {users.map((user) => (
+                <TouchableOpacity
+                  key={user.uid}
+                  activeOpacity={0.85}
+                  className="w-[48%] rounded-3xl bg-white p-4 shadow-sm border border-zinc-100 items-center"
+                >
+                  {!user.photoURL ? (
+                    <View className="h-14 w-14 mb-3 items-center justify-center rounded-full bg-zinc-200">
+                      <Text className="text-base font-semibold text-zinc-700">
+                        {user.nome.charAt(0)}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View className='w-14 h-14 mb-3'>
+                      <Image
+                        source={getOptimizedUrl(user.photoURL)}
+                        placeholder="|rF?hV%2WCj[ayj[a|j[ayofayayj[ayj[ayayj["
+                        contentFit="cover"
+                        transition={500}
+                        style={{ width: "100%", height: "100%" }}
+                      />
+                    </View>
+                  )}
+                  <Text className="text-sm font-semibold text-zinc-900">
+                    {user.nome}
+                  </Text>
+                  {
+                    !isAdmin &&
+                    <Text className="mt-1 text-xs text-amber-600">
+                      Agendar rápido
+                    </Text>
+                  }
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* Redes Sociais */}
+        <View className="gap-3 items-center">
+          <Text className="text-xs font-semibold">Nossas Redes Sociais</Text>
+          <View className="flex-row gap-4 items-center justify-center">
+            <TouchableOpacity
+              className="flex-row items-center gap-2 bg-pink-600 px-4 py-2 rounded-xl"
+              activeOpacity={0.8}
+              onPress={() => handleOpenSocial(`https://instagram.com/${settings?.instagram}`)}
+            >
+              <Instagram color="white" size={20} />
+              <Text className="text-white font-bold">Instagram</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              className="flex-row items-center gap-2 bg-blue-600 px-4 py-2 rounded-xl"
+              activeOpacity={0.8}
+              onPress={() => handleOpenSocial(`https://facebook.com/${settings?.facebook}`)}
+            >
+              <Facebook color="white" size={20} />
+              <Text className="text-white font-bold">Facebook</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
 

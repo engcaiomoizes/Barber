@@ -63,3 +63,17 @@ export const statusLabel: Record<string, string> = {
     no_show: "Não compareceu",
     expired: "Expirado",
 };
+
+// export function incrementDays(dateString: string, days: number): Date {
+//     const [year, month, day] = dateString.split('-').map(Number);
+
+//     const date = new Date(year, month - 1, day);
+
+//     date.setDate(date.getDate() + days);
+
+//     const newYear = date.getFullYear();
+//     const newMonth = date.getMonth();
+//     const newDay = date.getDate();
+
+//     return new Date(newYear, newMonth, newDay);
+// }

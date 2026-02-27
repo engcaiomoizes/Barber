@@ -1,6 +1,8 @@
 import { useAuth } from "@/context/AuthContext";
 import { useProfessionals } from "@/hooks/useProfessionals";
+import { getOptimizedUrl } from "@/lib/cloudinary";
 import { db } from "@/lib/firebase";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { deleteDoc, doc } from "firebase/firestore";
 import { Trash2 } from "lucide-react-native";
@@ -83,11 +85,23 @@ export default function ProfessionalsScreen() {
                                         })}
                                     >
                                         {/* Foto placeholder */}
-                                        <View className="h-14 w-14 items-center justify-center rounded-full bg-zinc-200">
-                                            <Text className="text-base font-semibold text-zinc-700">
-                                                {barber.name.charAt(0)}
-                                            </Text>
-                                        </View>
+                                        {!barber.photoURL ? (
+                                            <View className="h-14 w-14 items-center justify-center rounded-full bg-zinc-200">
+                                                <Text className="text-base font-semibold text-zinc-700">
+                                                    {barber.name.charAt(0)}
+                                                </Text>
+                                            </View>
+                                        ) : (
+                                            <View className='w-14 h-14'>
+                                                <Image
+                                                    source={getOptimizedUrl(barber.photoURL)}
+                                                    placeholder="|rF?hV%2WCj[ayj[a|j[ayofayayj[ayj[ayayj["
+                                                    contentFit="cover"
+                                                    transition={500}
+                                                    style={{ width: "100%", height: "100%" }}
+                                                />
+                                            </View>
+                                        )}
 
                                         <View className="flex-1 flex-row justify-between">
                                             <View>

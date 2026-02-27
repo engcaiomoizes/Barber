@@ -30,14 +30,14 @@ const ICON_OPTIONS = [
 ];
 
 export default function ServicesScreen() {
-    const { services, loading } = useServices();
+    const { isAdmin } = useAuth();
+
+    const { services, loading } = useServices(undefined, undefined, !isAdmin);
     const { userProfile } = useUserProfile();
 
     const [modalVisible, setModalVisible] = useState(false);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
-
-    const { isAdmin } = useAuth();
 
     const confirmDelete = (id: string) => {
         setSelectedId(id);
@@ -133,7 +133,7 @@ export default function ServicesScreen() {
                                                 <CalendarDays size={24} color="#d97706" onPress={() => router.push({
                                                     pathname: "/scheduling/barber-select",
                                                     params: {
-                                                        userId: userProfile?.id,
+                                                        userId: userProfile?.uid,
                                                         userName: userProfile?.nome,
                                                         serviceId: service.id,
                                                         serviceName: service.name,

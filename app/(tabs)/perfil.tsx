@@ -1,9 +1,14 @@
 import { useUserProfile } from '@/hooks/useUserProfile';
-import { auth } from '@/lib/firebase';
+import { getOptimizedUrl, uploadToCloudinary } from '@/lib/cloudinary';
+import { auth, db } from '@/lib/firebase';
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import { router } from 'expo-router';
 import { signOut } from 'firebase/auth';
+import { doc, updateDoc } from 'firebase/firestore';
 import { Mail, MapPin, Phone, Shield, User } from 'lucide-react-native';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,6 +21,33 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function PerfilScreen() {
   const { userProfile } = useUserProfile();
+
+  const pickImageAsync = async () => {
+    if (!userProfile) return;
+
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      quality: 1,
+    });
+
+    if (!result.canceled) {
+      try {
+        const res = await uploadToCloudinary(result.assets[0].uri);
+
+        const usersRef = doc(db, "users", userProfile.uid);
+
+        await updateDoc(usersRef, {
+          photoURL: res,
+        });
+      } catch (err) {
+        console.error("Erro ao alterar foto de perfil:", err);
+        Alert.alert("Erro", "Não foi possível atualizar sua foto de perfil.");
+      }
+    } else {
+      // alert("You did not select any image.");
+    }
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-zinc-50">
@@ -34,12 +66,24 @@ export default function PerfilScreen() {
         >
           <View className="items-center mb-8">
             {/* Foto de perfil placeholder */}
-            <View className="h-24 w-24 items-center justify-center rounded-full bg-zinc-200">
-              <Text className="text-3xl font-semibold text-zinc-700">
-                {userProfile?.nome?.charAt(0) || 'C'}
-              </Text>
-            </View>
-            <TouchableOpacity activeOpacity={0.8} className="mt-3">
+            {!userProfile?.photoURL ? (
+              <View className="h-24 w-24 items-center justify-center rounded-full bg-zinc-200">
+                <Text className="text-3xl font-semibold text-zinc-700">
+                  {userProfile?.nome?.charAt(0) || 'C'}
+                </Text>
+              </View>
+            ) : (
+              <View className='w-24 h-24'>
+                <Image
+                  source={getOptimizedUrl(userProfile.photoURL)}
+                  placeholder="|rF?hV%2WCj[ayj[a|j[ayofayayj[ayj[ayayj["
+                  contentFit="cover"
+                  transition={500}
+                  style={{ width: "100%", height: "100%" }}
+                />
+              </View>
+            )}
+            <TouchableOpacity activeOpacity={0.8} className="mt-3" onPress={pickImageAsync}>
               <Text className="text-xs font-medium text-amber-600">
                 Alterar foto
               </Text>
@@ -131,11 +175,11 @@ type InputFieldProps = {
   placeholder?: string;
   secureTextEntry?: boolean;
   keyboardType?:
-    | 'default'
-    | 'email-address'
-    | 'phone-pad'
-    | 'numeric'
-    | 'number-pad';
+  | 'default'
+  | 'email-address'
+  | 'phone-pad'
+  | 'numeric'
+  | 'number-pad';
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   Icon: typeof User;
   value?: string;

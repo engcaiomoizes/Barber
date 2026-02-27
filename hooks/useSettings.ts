@@ -13,9 +13,12 @@ type BusinessSettings = {
     address: string;
     phone: string;
     email?: string;
+    photoURL?: string;
     openingHours: {
         [key: string]: OpeningHour;
     };
+    instagram?: string;
+    facebook?: string;
 };
 
 export function useSettings() {

@@ -8,6 +8,7 @@ type Service = {
     duration: string;
     price: string;
     icon: string;
+    active: boolean;
 };
 
 type UseServicesResult = {
@@ -15,7 +16,7 @@ type UseServicesResult = {
     loading: boolean;
 };
 
-export function useServices(limitCount?: number, id?: string): UseServicesResult {
+export function useServices(limitCount?: number, id?: string, active?: boolean): UseServicesResult {
     const [services, setServices] = useState<Service[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -33,6 +34,10 @@ export function useServices(limitCount?: number, id?: string): UseServicesResult
 
         if (id) {
             q = query(q, where(documentId(), "==", id));
+        }
+
+        if (active) {
+            q = query(q, where("active", "==", active));
         }
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
